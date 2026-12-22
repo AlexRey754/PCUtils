@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/PCUtils.Core/PCUtils.Core.csproj" />
+  <Project Path="src/PCUtils.App/PCUtils.App.csproj" />
+  <Project Path="tests/PCUtils.Tests/PCUtils.Tests.csproj" />
+</Solution>

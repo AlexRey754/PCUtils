@@ -1,0 +1,113 @@
+<Window x:Class="PCUtils.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:PCUtils.App"
+        Title="PCUtils" Width="1000" Height="700" MinWidth="760" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <local:ProgramStatusConverter x:Key="ProgramText" />
+        <Style x:Key="Tile" TargetType="Border">
+            <Setter Property="BorderBrush" Value="#40808080" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Margin" Value="4" />
+        </Style>
+        <Style x:Key="TileTitle" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style x:Key="TileValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="CellText" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="8,0" />
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Bottom" Margin="4,10,4,0">
+            <Button DockPanel.Dock="Right" Content="Очистить" Command="{Binding CleanCommand}"
+                    Style="{DynamicResource AccentButtonStyle}" FontSize="16" Padding="28,10"
+                    ToolTip="Удалит временные файлы старше суток и закроет отмеченные программы" />
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                <TextBlock Text="{Binding EstimateText}" />
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Opacity="0.8" />
+            </StackPanel>
+        </DockPanel>
+        <TabControl>
+            <TabItem Header="Обзор">
+                <DockPanel Margin="0,8,0,0">
+                    <UniformGrid DockPanel.Dock="Top" Rows="1">
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <TextBlock Text="Процессор" Style="{StaticResource TileTitle}" />
+                                <TextBlock Text="{Binding CpuText}" Style="{StaticResource TileValue}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <TextBlock Text="Видеокарта" Style="{StaticResource TileTitle}" />
+                                <TextBlock Text="{Binding GpuText}" Style="{StaticResource TileValue}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <TextBlock Text="Память" Style="{StaticResource TileTitle}" />
+                                <TextBlock Text="{Binding MemoryText}" Style="{StaticResource TileValue}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <TextBlock Text="Диски" Style="{StaticResource TileTitle}" />
+                                <TextBlock Text="{Binding DiskText}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                    <DockPanel DockPanel.Dock="Top" Margin="4,8">
+                        <CheckBox DockPanel.Dock="Right" Content="Показать защищённые" IsChecked="{Binding ShowProtected}" />
+                        <TextBlock Text="{Binding ProcessText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <DataGrid ItemsSource="{Binding Programs}" AutoGenerateColumns="False" CanUserAddRows="False"
+                              CanUserDeleteRows="False" CanUserSortColumns="False" HeadersVisibility="Column" SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Закрывать" Width="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding ShouldClose, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsEnabled="{Binding Usage.IsClosable}" HorizontalAlignment="Center" MinWidth="0"
+                                                  AutomationProperties.Name="{Binding Name}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Программа" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Path}" VerticalAlignment="Center" Margin="8,0" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Процессов" Width="100" IsReadOnly="True" ElementStyle="{StaticResource CellText}" Binding="{Binding Usage.Processes.Count, Mode=OneWay}" />
+                            <DataGridTextColumn Header="ЦП, %" Width="80" IsReadOnly="True" ElementStyle="{StaticResource CellText}" Binding="{Binding Usage.CpuPercent, Mode=OneWay, StringFormat=0.0}" />
+                            <DataGridTextColumn Header="Память" Width="100" IsReadOnly="True" ElementStyle="{StaticResource CellText}" Binding="{Binding Usage.MemoryBytes, Mode=OneWay, Converter={StaticResource ProgramText}}" />
+                            <DataGridTextColumn Header="Состояние" Width="280" IsReadOnly="True" ElementStyle="{StaticResource CellText}" Binding="{Binding Usage, Mode=OneWay, Converter={StaticResource ProgramText}}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Все датчики">
+                <ListView ItemsSource="{Binding Sensors}" Margin="0,8,0,0">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="Устройство" Width="280" DisplayMemberBinding="{Binding DeviceName}" />
+                            <GridViewColumn Header="Датчик" Width="280" DisplayMemberBinding="{Binding Name}" />
+                            <GridViewColumn Header="Значение" Width="120" DisplayMemberBinding="{Binding Value, StringFormat=0.##}" />
+                            <GridViewColumn Header="Единица" Width="100" DisplayMemberBinding="{Binding Unit}" />
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

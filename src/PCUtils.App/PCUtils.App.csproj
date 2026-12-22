@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>PCUtils</AssemblyName>
+    <RootNamespace>PCUtils.App</RootNamespace>
+    <SatelliteResourceLanguages>ru</SatelliteResourceLanguages>
+    <!-- Экономим память: на целевом ПК всего 8 ГБ. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PCUtils.Core\PCUtils.Core.csproj" />
+  </ItemGroup>
+</Project>
