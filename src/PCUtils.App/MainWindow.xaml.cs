@@ -26,6 +26,7 @@ public partial class MainWindow : Window
         // Без этого WPF пишет числа в американском формате.
         Language = XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag);
         InitializeComponent();
+        Title = $"PCUtils {UpdateViewModel.CurrentVersion}";
         DataContext = _viewModel;
         StateChanged += (_, _) => _viewModel.IsPaused = WindowState == WindowState.Minimized;
         _hardwareChangeTimer.Tick += async (_, _) =>

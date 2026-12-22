@@ -41,8 +41,44 @@ Name: "{autodesktop}\PCUtils"; Filename: "{app}\PCUtils.exe"; Tasks: desktopicon
 Filename: "winget.exe"; Parameters: "install --id Microsoft.DotNet.DesktopRuntime.10 -e --source winget --accept-package-agreements --accept-source-agreements"; Description: "Установить .NET 10 Desktop Runtime (без него программа не запустится)"; Flags: postinstall skipifsilent; Check: IsRuntimeMissing
 Filename: "winget.exe"; Parameters: "install --id namazso.PawnIO -e --source winget --accept-package-agreements --accept-source-agreements"; Description: "Установить драйвер PawnIO (для температуры процессора)"; Flags: postinstall skipifsilent unchecked; Check: IsSensorDriverMissing
 Filename: "{app}\PCUtils.exe"; Description: "{cm:LaunchProgram,PCUtils}"; Flags: postinstall skipifsilent nowait
+; После обновления из самой программы открываем её снова без вопросов.
+Filename: "{app}\PCUtils.exe"; Flags: nowait; Check: IsSelfUpdate
 
 [Code]
+const
+  // То же имя задано в src\PCUtils.App\SingleInstance.cs.
+  RunningMutex = 'Local\PCUtils-Running';
+  WaitStepMs = 500;
+  MaxWaitSteps = 60;
+
+function IsSelfUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Step: Integer;
+begin
+  Result := '';
+  if IsSelfUpdate then
+    for Step := 1 to MaxWaitSteps do
+    begin
+      if not CheckForMutexes(RunningMutex) then
+        Break;
+      Sleep(WaitStepMs);
+    end;
+  if CheckForMutexes(RunningMutex) then
+    Result := 'PCUtils открыт. Закройте его и повторите установку.';
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  Result := not CheckForMutexes(RunningMutex);
+  if not Result then
+    SuppressibleMsgBox('PCUtils открыт. Закройте его и повторите удаление.', mbError, MB_OK, IDOK);
+end;
+
 function IsRuntimeMissing: Boolean;
 var
   Found: TFindRec;

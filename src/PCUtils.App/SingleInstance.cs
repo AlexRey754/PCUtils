@@ -9,9 +9,12 @@ internal sealed class SingleInstance : IDisposable
 {
     // Local\ ограничивает имя текущим сеансом: у другого пользователя ПК будет своя копия.
     private const string EventName = @"Local\PCUtils-ShowWindow";
+    // По этому имени установщик узнаёт, что программа ещё открыта. То же имя указано в installer\PCUtils.iss.
+    private const string RunningMutexName = @"Local\PCUtils-Running";
     private const int AnyProcess = -1;
 
     private readonly EventWaitHandle _showRequested;
+    private readonly Mutex _running = new(initiallyOwned: false, RunningMutexName);
     private RegisteredWaitHandle? _registration;
 
     private SingleInstance(EventWaitHandle showRequested) => _showRequested = showRequested;
@@ -43,6 +46,7 @@ internal sealed class SingleInstance : IDisposable
     {
         _registration?.Unregister(null);
         _showRequested.Dispose();
+        _running.Dispose();
     }
 
     /// <summary>Без явного разрешения обычная копия не смогла бы обратиться к запущенной от администратора.</summary>

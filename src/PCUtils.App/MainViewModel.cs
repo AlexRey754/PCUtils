@@ -48,6 +48,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public StartupViewModel Startup { get; } = new();
 
+    public UpdateViewModel Update { get; } = new();
+
     public SystemViewModel ComputerSystem { get; } = new(SettingsStore.ForCurrentUser());
 
     /// <summary>Свёрнутое окно никто не видит, поэтому замеры на это время останавливаются.</summary>
@@ -85,6 +87,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         var estimate = EstimateAsync(cancellationToken);
+        var updates = Update.RunAsync(cancellationToken);
         using var timer = new PeriodicTimer(RefreshInterval);
         try
         {
@@ -102,7 +105,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             // Окно закрывают.
         }
 
-        await estimate;
+        await Task.WhenAll(estimate, updates);
     }
 
     /// <summary>Вызывается, когда Windows сообщила о подключении или отключении устройства.</summary>
@@ -114,7 +117,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public void Dispose() => _sensorReader.Dispose();
+    public void Dispose()
+    {
+        _sensorReader.Dispose();
+        Update.Dispose();
+    }
 
     private async Task RefreshAsync()
     {
