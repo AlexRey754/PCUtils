@@ -20,6 +20,18 @@ public class HardwareSummaryTests
         Assert.Null(HardwareSummary.FromReadings([CpuTemperature("CPU Package", 0)]).CpuTemperature);
 
     [Fact]
+    public void Every_gpu_is_shown_even_without_a_temperature_sensor()
+    {
+        var gpus = HardwareSummary.FromReadings(
+        [
+            new(DeviceKind.Gpu, "/gpu/0", "Intel UHD", MetricKind.Load, "D3D 3D", 7),
+            new(DeviceKind.Gpu, "/gpu/1", "GeForce", MetricKind.Temperature, "GPU Core", 45),
+        ]).Gpus;
+
+        Assert.Equal([new GpuSummary("Intel UHD", null, 7), new GpuSummary("GeForce", 45, null)], gpus);
+    }
+
+    [Fact]
     public void Two_disks_of_the_same_model_are_both_shown()
     {
         SensorReading Disk(string id, double value) => new(DeviceKind.Storage, id, "TOSHIBA", MetricKind.Temperature, "Temperature", value);

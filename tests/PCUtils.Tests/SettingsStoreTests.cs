@@ -1,4 +1,5 @@
 using PCUtils.Core.Settings;
+using PCUtils.Core.SystemInfo;
 
 namespace PCUtils.Tests;
 
@@ -16,6 +17,18 @@ public sealed class SettingsStoreTests : IDisposable
         new SettingsStore(FilePath).Save(new AppSettings { ProgramsToClose = [@"C:\Игры\steam.exe"] });
 
         Assert.Equal([@"C:\Игры\steam.exe"], new SettingsStore(FilePath).Load().ProgramsToClose);
+    }
+
+    [Fact]
+    public void Update_keeps_the_other_settings()
+    {
+        var store = new SettingsStore(FilePath);
+        store.Save(new AppSettings { ProgramsToClose = ["a.exe"] });
+
+        store.Update(s => s with { PowerSupply = new PowerSupplyInfo("FSP", 500) });
+
+        Assert.Equal(["a.exe"], store.Load().ProgramsToClose);
+        Assert.Equal(new PowerSupplyInfo("FSP", 500), store.Load().PowerSupply);
     }
 
     [Theory]

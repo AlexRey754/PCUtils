@@ -2,7 +2,7 @@ using LibreHardwareMonitor.Hardware;
 
 namespace PCUtils.Core.Monitoring;
 
-/// <summary>Читает датчики через LibreHardwareMonitor. Не потокобезопасен: вызывать последовательно.</summary>
+/// <summary>Читает датчики через LibreHardwareMonitor. Вызывать последовательно; из другого потока можно только RequestRescan.</summary>
 public sealed class HardwareSensorReader : IDisposable
 {
     // Опрос SMART заметно тяжелее остальных датчиков, а температура дисков меняется медленно.
@@ -13,14 +13,24 @@ public sealed class HardwareSensorReader : IDisposable
         IsCpuEnabled = true,
         IsGpuEnabled = true,
         IsStorageEnabled = true,
-        IsMotherboardEnabled = true,
     };
 
     private bool _isOpen;
     private int _readCount;
+    private volatile bool _isRescanRequested;
+
+    /// <summary>Следующее чтение заново найдёт устройства: нужно после подключения диска или видеокарты.</summary>
+    public void RequestRescan() => _isRescanRequested = true;
 
     public IReadOnlyList<SensorReading> Read()
     {
+        if (_isRescanRequested)
+        {
+            _isRescanRequested = false;
+            Dispose();
+            _readCount = 0;
+        }
+
         if (!_isOpen)
         {
             _computer.Open();
@@ -56,9 +66,9 @@ public sealed class HardwareSensorReader : IDisposable
         var device = ToDeviceKind(hardware.HardwareType);
         foreach (var sensor in hardware.Sensors)
         {
-            if (sensor.Value is { } value && float.IsFinite(value))
+            if (device is { } kind && ToMetricKind(sensor.SensorType) is { } metric && sensor.Value is { } value && float.IsFinite(value))
             {
-                readings.Add(new SensorReading(device, hardware.Identifier.ToString(), hardware.Name, ToMetricKind(sensor.SensorType), sensor.Name, value));
+                readings.Add(new SensorReading(kind, hardware.Identifier.ToString(), hardware.Name, metric, sensor.Name, value));
             }
         }
 
@@ -68,24 +78,18 @@ public sealed class HardwareSensorReader : IDisposable
         }
     }
 
-    private static DeviceKind ToDeviceKind(HardwareType type) => type switch
+    private static DeviceKind? ToDeviceKind(HardwareType type) => type switch
     {
         HardwareType.Cpu => DeviceKind.Cpu,
         HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel => DeviceKind.Gpu,
-        HardwareType.Memory => DeviceKind.Memory,
         HardwareType.Storage => DeviceKind.Storage,
-        _ => DeviceKind.Other,
+        _ => null,
     };
 
-    private static MetricKind ToMetricKind(SensorType type) => type switch
+    private static MetricKind? ToMetricKind(SensorType type) => type switch
     {
         SensorType.Temperature => MetricKind.Temperature,
         SensorType.Load => MetricKind.Load,
-        SensorType.Fan => MetricKind.Fan,
-        SensorType.Clock => MetricKind.Clock,
-        SensorType.Power => MetricKind.Power,
-        SensorType.Voltage => MetricKind.Voltage,
-        SensorType.Data or SensorType.SmallData => MetricKind.Data,
-        _ => MetricKind.Other,
+        _ => null,
     };
 }

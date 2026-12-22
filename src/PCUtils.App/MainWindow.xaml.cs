@@ -2,13 +2,20 @@ using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Markup;
+using System.Windows.Threading;
 
 namespace PCUtils.App;
 
 [SuppressMessage("Reliability", "CA1001", Justification = "WPF не вызывает Dispose у окон: ресурсы освобождаются в OnClosing.")]
 public partial class MainWindow : Window
 {
+    private const int DeviceChangeMessage = 0x0219;
+    private const int DisplayChangeMessage = 0x007E;
+
+    // Одно устройство вызывает серию сообщений: ждём, пока она закончится.
+    private readonly DispatcherTimer _hardwareChangeTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly MainViewModel _viewModel = new();
     private readonly CancellationTokenSource _cancellation = new();
     private Task _refreshLoop = Task.CompletedTask;
@@ -20,7 +27,30 @@ public partial class MainWindow : Window
         Language = XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag);
         InitializeComponent();
         DataContext = _viewModel;
+        StateChanged += (_, _) => _viewModel.IsPaused = WindowState == WindowState.Minimized;
+        _hardwareChangeTimer.Tick += async (_, _) =>
+        {
+            _hardwareChangeTimer.Stop();
+            await _viewModel.HandleHardwareChangeAsync();
+        };
         Loaded += (_, _) => _refreshLoop = _viewModel.RunAsync(_cancellation.Token);
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!.AddHook(HandleWindowMessage);
+    }
+
+    private nint HandleWindowMessage(nint window, int message, nint wParam, nint lParam, ref bool isHandled)
+    {
+        if (message is DeviceChangeMessage or DisplayChangeMessage)
+        {
+            _hardwareChangeTimer.Stop();
+            _hardwareChangeTimer.Start();
+        }
+
+        return 0;
     }
 
     /// <summary>Датчики нельзя закрывать посреди замера, поэтому окно сначала дожидается его конца.</summary>
@@ -39,6 +69,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        _hardwareChangeTimer.Stop();
         Hide();
         await _cancellation.CancelAsync();
         await _refreshLoop;

@@ -1,13 +1,14 @@
 namespace PCUtils.Core.Monitoring;
 
+public sealed record GpuSummary(string Name, double? Temperature, double? Load);
+
 public sealed record DiskTemperature(string Name, double Celsius);
 
 /// <summary>Главные показатели, выбранные из полного списка датчиков. null значит, что датчик недоступен.</summary>
 public sealed record HardwareSummary(
     double? CpuLoad,
     double? CpuTemperature,
-    double? GpuLoad,
-    double? GpuTemperature,
+    IReadOnlyList<GpuSummary> Gpus,
     IReadOnlyList<DiskTemperature> Disks)
 {
     public static HardwareSummary FromReadings(IReadOnlyList<SensorReading> readings)
@@ -20,11 +21,21 @@ public sealed record HardwareSummary(
             .Select(g => new DiskTemperature(g.First().DeviceName, g.First().Value))
             .ToList();
 
+        // В ноутбуках часто две видеокарты: встроенная и отдельная.
+        var gpus = readings
+            .Where(r => r.Device == DeviceKind.Gpu)
+            .GroupBy(r => r.DeviceId)
+            .Select(g => g.ToList())
+            .Select(g => new GpuSummary(
+                g[0].DeviceName,
+                Pick(g, DeviceKind.Gpu, MetricKind.Temperature, "GPU Core"),
+                Pick(g, DeviceKind.Gpu, MetricKind.Load, "GPU Core")))
+            .ToList();
+
         return new HardwareSummary(
             Pick(readings, DeviceKind.Cpu, MetricKind.Load, "CPU Total"),
             Pick(readings, DeviceKind.Cpu, MetricKind.Temperature, "CPU Package"),
-            Pick(readings, DeviceKind.Gpu, MetricKind.Load, "GPU Core"),
-            Pick(readings, DeviceKind.Gpu, MetricKind.Temperature, "GPU Core"),
+            gpus,
             disks);
     }
 

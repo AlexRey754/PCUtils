@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PCUtils.Core.SystemInfo;
 
 namespace PCUtils.Core.Settings;
 
@@ -6,6 +7,9 @@ public sealed record AppSettings
 {
     /// <summary>Полные пути программ, которые пользователь разрешил закрывать при очистке.</summary>
     public IReadOnlyList<string> ProgramsToClose { get; init; } = [];
+
+    /// <summary>Вписывает пользователь: блок питания не передаёт компьютеру сведений о себе.</summary>
+    public PowerSupplyInfo? PowerSupply { get; init; }
 }
 
 public sealed class SettingsStore(string filePath)
@@ -33,6 +37,13 @@ public sealed class SettingsStore(string filePath)
             File.Move(filePath, filePath + ".broken", overwrite: true);
             return new AppSettings();
         }
+    }
+
+    /// <summary>Меняет часть настроек, сохраняя остальные.</summary>
+    public void Update(Func<AppSettings, AppSettings> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        Save(change(Load()));
     }
 
     public void Save(AppSettings settings)

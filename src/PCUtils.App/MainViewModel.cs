@@ -21,7 +21,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private ProcessSample? _previousSample;
     private IReadOnlyList<ProgramUsage> _programUsages = [];
-    private IReadOnlyList<SensorReading> _sensors = [];
     private IReadOnlyList<DriveUsage> _drives = [];
     private string _cpuText = "…";
     private string _gpuText = "…";
@@ -47,7 +46,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<ProgramRow> Programs { get; } = [];
 
-    public IReadOnlyList<SensorReading> Sensors { get => _sensors; private set => SetField(ref _sensors, value); }
+    public StartupViewModel Startup { get; } = new();
+
+    public SystemViewModel ComputerSystem { get; } = new(SettingsStore.ForCurrentUser());
+
+    /// <summary>Свёрнутое окно никто не видит, поэтому замеры на это время останавливаются.</summary>
+    public bool IsPaused { get; set; }
 
     public IReadOnlyList<DriveUsage> Drives { get => _drives; private set => SetField(ref _drives, value); }
 
@@ -86,7 +90,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             do
             {
-                await RefreshAsync();
+                if (!IsPaused)
+                {
+                    await RefreshAsync();
+                }
             }
             while (await timer.WaitForNextTickAsync(cancellationToken));
         }
@@ -96,6 +103,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         await estimate;
+    }
+
+    /// <summary>Вызывается, когда Windows сообщила о подключении или отключении устройства.</summary>
+    public async Task HandleHardwareChangeAsync()
+    {
+        if (await ComputerSystem.ReloadAsync())
+        {
+            _sensorReader.RequestRescan();
+        }
     }
 
     public void Dispose() => _sensorReader.Dispose();
@@ -119,8 +135,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             UpdateRows();
 
             // Первое открытие датчиков занимает секунды, поэтому они идут после процессов.
-            Sensors = await Task.Run(_sensorReader.Read);
-            ShowSummary(HardwareSummary.FromReadings(Sensors));
+            ShowSummary(await Task.Run(() => HardwareSummary.FromReadings(_sensorReader.Read())));
         }
         catch (Exception e)
         {
@@ -132,7 +147,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void ShowSummary(HardwareSummary summary)
     {
         CpuText = $"{Format.Temperature(summary.CpuTemperature)}\nнагрузка {Format.Percent(summary.CpuLoad)}";
-        GpuText = $"{Format.Temperature(summary.GpuTemperature)}\nнагрузка {Format.Percent(summary.GpuLoad)}";
+        GpuText = summary.Gpus switch
+        {
+            [] => "нет данных",
+            [var gpu] => $"{Format.Temperature(gpu.Temperature)}\nнагрузка {Format.Percent(gpu.Load)}",
+            var gpus => string.Join("\n", gpus.Select(g => $"{g.Name}: {Format.Temperature(g.Temperature)}, {Format.Percent(g.Load)}")),
+        };
 
         DiskText = summary.Disks.Count == 0
             ? "нет данных"
@@ -185,7 +205,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _ = row.ShouldClose ? _programsToClose.Add(row.Path) : _programsToClose.Remove(row.Path);
         try
         {
-            _settingsStore.Save(new AppSettings { ProgramsToClose = [.. _programsToClose.Order(StringComparer.OrdinalIgnoreCase)] });
+            _settingsStore.Update(s => s with { ProgramsToClose = [.. _programsToClose.Order(StringComparer.OrdinalIgnoreCase)] });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

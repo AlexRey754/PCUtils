@@ -30,6 +30,19 @@ public sealed class ProtectionPolicy(string windowsDirectory, string? ownPath)
 
     public static bool IsInterpreter(string processName) => Interpreters.Contains(processName);
 
+    /// <summary>Проверяет только расположение файла: годится и для программ, которые сейчас не запущены.</summary>
+    public string? GetPathProtectionReason(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        if (path.StartsWith(_windowsPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return "Часть Windows";
+        }
+
+        return ProtectedFolders.Any(folder => path.Contains(folder, StringComparison.OrdinalIgnoreCase)) ? "Драйвер или защита" : null;
+    }
+
     public string? GetProtectionReason(ProcessSnapshot process)
     {
         ArgumentNullException.ThrowIfNull(process);
@@ -44,19 +57,14 @@ public sealed class ProtectionPolicy(string windowsDirectory, string? ownPath)
             return "Сама утилита";
         }
 
-        if (process.Path.StartsWith(_windowsPrefix, StringComparison.OrdinalIgnoreCase))
+        if (GetPathProtectionReason(process.Path) is { } reason)
         {
-            return "Часть Windows";
+            return reason;
         }
 
         if (!process.IsUserProcess)
         {
             return "Служба или другой пользователь";
-        }
-
-        if (ProtectedFolders.Any(folder => process.Path.Contains(folder, StringComparison.OrdinalIgnoreCase)))
-        {
-            return "Драйвер или защита";
         }
 
         if (IsInterpreter(process.Name))
