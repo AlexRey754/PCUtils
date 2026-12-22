@@ -22,6 +22,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private ProcessSample? _previousSample;
     private IReadOnlyList<ProgramUsage> _programUsages = [];
     private IReadOnlyList<SensorReading> _sensors = [];
+    private IReadOnlyList<DriveUsage> _drives = [];
     private string _cpuText = "…";
     private string _gpuText = "…";
     private string _memoryText = "…";
@@ -47,6 +48,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<ProgramRow> Programs { get; } = [];
 
     public IReadOnlyList<SensorReading> Sensors { get => _sensors; private set => SetField(ref _sensors, value); }
+
+    public IReadOnlyList<DriveUsage> Drives { get => _drives; private set => SetField(ref _drives, value); }
 
     public string CpuText { get => _cpuText; private set => SetField(ref _cpuText, value); }
 
@@ -102,13 +105,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             var previous = _previousSample;
-            var (sample, programs, memory) = await Task.Run(() =>
+            var (sample, programs, memory, drives) = await Task.Run(() =>
             {
                 var current = _processReader.Read();
-                return (current, _analyzer.Analyze(current, previous), MemoryStatus.Read());
+                return (current, _analyzer.Analyze(current, previous), MemoryStatus.Read(), DriveUsage.ReadAll());
             });
             _previousSample = sample;
             _programUsages = programs;
+            Drives = drives;
             MemoryText = $"{memory.UsedPercent:0} %\n{Format.Bytes(memory.UsedBytes)} из {Format.Bytes(memory.TotalBytes)}";
             ProcessText = $"Процессов: {sample.Processes.Count}. Программ, которые можно закрыть: {programs.Count(p => p.IsClosable)}, "
                 + $"из них замедляют работу: {programs.Count(p => p.IsSlowing)}.";
@@ -130,13 +134,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CpuText = $"{Format.Temperature(summary.CpuTemperature)}\nнагрузка {Format.Percent(summary.CpuLoad)}";
         GpuText = $"{Format.Temperature(summary.GpuTemperature)}\nнагрузка {Format.Percent(summary.GpuLoad)}";
 
-        var temperatures = summary.Disks.Count == 0
-            ? "температура: нет данных"
-            : string.Join(", ", summary.Disks.Select(d => Format.Temperature(d.Celsius)));
-        var freeSpace = DriveInfo.GetDrives()
-            .Where(d => d is { DriveType: DriveType.Fixed, IsReady: true })
-            .Select(d => $"{d.Name[0]}:\u00A0{Format.Bytes(d.AvailableFreeSpace)}");
-        DiskText = $"{temperatures}\nсвободно {string.Join(", ", freeSpace)}";
+        DiskText = summary.Disks.Count == 0
+            ? "нет данных"
+            : string.Join("\n", summary.Disks.Select(d => Format.Temperature(d.Celsius)));
     }
 
     /// <summary>Обновляет строки на месте, чтобы не сбрасывались выделение и прокрутка.</summary>

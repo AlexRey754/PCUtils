@@ -60,11 +60,36 @@
                         </Border>
                         <Border Style="{StaticResource Tile}">
                             <StackPanel>
-                                <TextBlock Text="Диски" Style="{StaticResource TileTitle}" />
-                                <TextBlock Text="{Binding DiskText}" TextWrapping="Wrap" />
+                                <TextBlock Text="Температура дисков" Style="{StaticResource TileTitle}" />
+                                <TextBlock Text="{Binding DiskText}" Style="{StaticResource TileValue}" />
                             </StackPanel>
                         </Border>
                     </UniformGrid>
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Tile}">
+                        <ItemsControl ItemsSource="{Binding Drives}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Width="180" Margin="0,4">
+                                        <Grid Width="64" Height="64">
+                                            <local:RingGauge Value="{Binding UsedPercent, Mode=OneWay}" />
+                                            <TextBlock Text="{Binding UsedPercent, Mode=OneWay, StringFormat={}{0:0}%}" FontWeight="SemiBold"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <StackPanel VerticalAlignment="Center" Margin="10,0,0,0">
+                                            <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding FreeBytes, Converter={StaticResource ProgramText}, StringFormat=свободно {0}}" FontSize="12" />
+                                            <TextBlock Text="{Binding TotalBytes, Converter={StaticResource ProgramText}, StringFormat=из {0}}" FontSize="12" Opacity="0.7" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
                     <DockPanel DockPanel.Dock="Top" Margin="4,8">
                         <CheckBox DockPanel.Dock="Right" Content="Показать защищённые" IsChecked="{Binding ShowProtected}" />
                         <TextBlock Text="{Binding ProcessText}" VerticalAlignment="Center" TextWrapping="Wrap" />
