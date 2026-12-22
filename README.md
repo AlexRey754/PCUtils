@@ -32,3 +32,4 @@ dotnet publish src/PCUtils.App -c Release -o dist
 - `src/PCUtils.Core`: логика без интерфейса. `Monitoring` датчики, `Processes` программы и защита, `Cleanup` очистка, `Settings` настройки.
 - `src/PCUtils.App`: окно WPF. Новый раздел добавляется вкладкой в `MainWindow.xaml`.
 - `tests/PCUtils.Tests`: тесты.
+- `tools/New-AppIcon.ps1`: рисует иконку приложения.

@@ -4,6 +4,8 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>PCUtils</AssemblyName>
     <RootNamespace>PCUtils.App</RootNamespace>
+    <!-- Рисуется скриптом tools/New-AppIcon.ps1. -->
+    <ApplicationIcon>Assets\PCUtils.ico</ApplicationIcon>
     <SatelliteResourceLanguages>ru</SatelliteResourceLanguages>
     <!-- Экономим память: на целевом ПК всего 8 ГБ. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
