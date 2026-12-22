@@ -36,6 +36,22 @@ public partial class MainWindow : Window
         Loaded += (_, _) => _refreshLoop = _viewModel.RunAsync(_cancellation.Token);
     }
 
+    public void BringToFront()
+    {
+        // Окно уже закрывается: показывать его снова нельзя.
+        if (_cancellation.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+    }
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);

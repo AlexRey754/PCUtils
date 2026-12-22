@@ -1,0 +1,59 @@
+name: Выпуск
+
+# По метке vX.Y.Z публикует версию. Ручной запуск только собирает файлы для проверки.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    needs: test
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Определить версию
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0' }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Метка должна иметь вид v1.2.3, получено: $version" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Собрать приложение
+        run: dotnet publish src/PCUtils.App -c Release -o dist -p:Version=$env:VERSION
+      - name: Собрать установщик и архив
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Compress-Archive dist\* "out\PCUtils-$env:VERSION.zip"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" installer\PCUtils.iss
+          if ($LASTEXITCODE) { throw "ISCC завершился с кодом $LASTEXITCODE" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PCUtils-${{ env.VERSION }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Опубликовать версию
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem out -File).FullName --verify-tag --generate-notes --title "PCUtils $env:VERSION"
+          if ($LASTEXITCODE) { throw 'Не удалось создать выпуск' }

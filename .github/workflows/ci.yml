@@ -1,0 +1,28 @@
+name: Проверка
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet restore PCUtils.slnx --locked-mode
+      - run: dotnet format PCUtils.slnx --no-restore --verify-no-changes
+      - run: dotnet build PCUtils.slnx --no-restore -c Release
+      - run: dotnet test --solution PCUtils.slnx --no-build -c Release
